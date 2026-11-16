@@ -9,16 +9,22 @@ using StatsPlots
 using Statistics
 
 ## the following aggregates all results
-experiments = ["100_benchmark", "1000_benchmark", "10000_benchmark", "100000_benchmark"]
+experiments = [
+    "100_benchmark",
+    "1000_benchmark",
+    "10000_benchmark",
+    "100000_benchmark",
+    "1000000_benchmark",
+]
 dependencies = ["HD-VF", "MD-VF", "ID-VF", "HD-SF", "MD-SF", "ID-SF"]
 weight_suffixes = ["", "_frequency", "_random"]
 
-function load_data(folder::String)
+function load_data(folder::String, suffixes::Vector{String})
     frame = DataFrame[]
     files = 0
     for experiment in experiments
         for dependency in dependencies
-            for suffix in weight_suffixes
+            for suffix in suffixes
                 file = "$folder/$(experiment)_$dependency$suffix.csv"
                 isfile(file) || continue
                 files += 1
@@ -28,7 +34,8 @@ function load_data(folder::String)
         end
     end
     files > 0 || error(
-        "no benchmark csv files found in $(joinpath(pwd(), folder)) - " *
+        "no benchmark csv files with suffixes $(join(repr.(suffixes), ", ")) found in " *
+        "$(joinpath(pwd(), folder)) - " *
         "run this script from the repository root and check the folder exists",
     )
     print("$folder: loaded $files files, $(nrow(frame)) rows\n")
@@ -37,14 +44,12 @@ end
 
 is_chi(mode) = startswith(mode, "CHI")
 
-# The main benchmark run predates the independence gate, so its CHI rows are
-# replaced with the gated CHI results from the dedicated re-run. All other
-# heuristics and the RND baseline stem from the main run.
-frame = load_data("results")
-frame_gated = load_data("results_chigate")
+# Every row of the main runs goes into overall_results.csv; their CHI rows are the
+# gated ones. A separate run writes CHI without the independence gate into the files
+# tagged _gateoff, which provide the ungated rows for the gate comparison.
+frame = load_data("results", weight_suffixes)
+CSV.write("results/overall_results.csv", frame)
 
-frame_merged = vcat(frame[.!is_chi.(frame.mode), :], frame_gated[is_chi.(frame_gated.mode), :])
-CSV.write("results/overall_results.csv", frame_merged)
-
-# Ungated CHI rows from the main run, used for the gate comparison.
-CSV.write("results/overall_results_chiungated.csv", frame[is_chi.(frame.mode), :])
+frame_gateoff = load_data("results", ["_gateoff"])
+chi_gateoff = frame_gateoff[is_chi.(frame_gateoff.mode), :]
+CSV.write("results/overall_results_chiungated.csv", chi_gateoff)
