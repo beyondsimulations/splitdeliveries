@@ -2,8 +2,9 @@ using Pkg
 Pkg.activate("splitdeliveries")
 using CSV, DataFrames, Statistics
 
-# Read the CSV file
-df = CSV.read("results/overall_results.csv", DataFrame)
+# Read the CSV file from the results folder (optional first argument)
+folder = get(ARGS, 1, "results")
+df = CSV.read("$folder/overall_results.csv", DataFrame)
 
 # Weighted-mode tables (frequency-proportional and random storage
 # requirements); the uniform mode is covered by the dedicated tables.

@@ -2,8 +2,9 @@ using Pkg
 Pkg.activate("splitdeliveries")
 using CSV, DataFrames, Statistics
 
-# Read the CSV file
-df = CSV.read("results/overall_results.csv", DataFrame)
+# Read the CSV file from the results folder (optional first argument)
+folder = get(ARGS, 1, "results")
+df = CSV.read("$folder/overall_results.csv", DataFrame)
 
 # Uniform-weight tables only; the weighted modes get dedicated tables.
 df = df[df.weight_mode .== "uniform", :]
@@ -118,7 +119,7 @@ end
 # Generate the complete table
 println("\n\n")
 println("\\caption{Split ratio (\\%) by warehouse configuration and algorithm}")
-println("\\label{tab:warehouse_complete}")
+println("\\label{tab:warehouse_full}")
 println("\\begin{threeparttable}")
 println("\\begin{tabular}{lll" * "r"^length(heuristics) * "}")
 println("\\toprule")
@@ -228,3 +229,78 @@ for wareh in warehouse_levels
     end
     println("%")
 end
+
+# Summary table: Panel A pools each size distribution and capacity regime over all
+# warehouse counts, Panel B the smallest and the largest warehouse count over all
+# configurations. Each cell pools all solved instances.
+function print_summary_row(label, mask)
+    cells = Dict{String,Tuple{Float64,Int}}()
+    for heur in heuristics
+        subset = filtered_df[mask .& (filtered_df.heuristic .== heur), :]
+        successful_ratios = subset.split_ratio[is_success.(eachrow(subset))]
+        if length(successful_ratios) > 0
+            cells[heur] = (round(mean(successful_ratios) * 100; digits = 1), length(successful_ratios))
+        end
+    end
+    max_sample = maximum(last, values(cells))
+    print(label)
+    for heur in heuristics
+        if haskey(cells, heur)
+            ratio, sample_size = cells[heur]
+            # Mark columns with less than 90% of the largest sample in the row
+            if sample_size < max_sample * 0.9 && heur != "RND"
+                print(" & $ratio\$^a\$")
+            else
+                print(" & $ratio")
+            end
+        else
+            print(" & \$^b\$")
+        end
+    end
+    println(" \\\\")
+end
+
+println("\n\n")
+println("\\caption{Average split ratio (in \\%) by warehouse configuration}")
+println("\\label{tab:warehouse_summary}")
+println("\\begin{threeparttable}")
+println("\\begin{tabular}{ll" * "r"^length(heuristics) * "}")
+println("\\toprule")
+print(" & ")
+for heur in heuristics
+    print(" & $heur")
+end
+println(" \\\\")
+println("\\midrule")
+println(
+    "\\multicolumn{$(length(heuristics) + 2)}{l}{\\textit{Panel A: Size distribution and capacity regime (mean over $(first(warehouse_levels)) to $(last(warehouse_levels)) warehouses)}} \\\\",
+)
+println("\\midrule")
+for (diff, buffer) in config_combinations
+    diff_str = diff == 0.0 ? "HO" : "HE"
+    buffer_str = buffer == 0.0 ? "E" : "B"
+    print_summary_row(
+        "$diff_str & $buffer_str", (filtered_df.diff .== diff) .& (filtered_df.buffer .== buffer)
+    )
+end
+println("\\midrule")
+println(
+    "\\multicolumn{$(length(heuristics) + 2)}{l}{\\textit{Panel B: Number of warehouses (mean over all configurations)}} \\\\",
+)
+println("\\midrule")
+for wareh in (first(warehouse_levels), last(warehouse_levels))
+    print_summary_row("\$|\\mathcal{K}| = $wareh\$ & ", filtered_df.wareh .== wareh)
+end
+println("\\bottomrule")
+println("\\end{tabular}")
+println("\\begin{tablenotes}")
+println("      \\smaller")
+println(
+    "      \\item \\textit{Notes.} Split ratios as percentages (split parcels/test orders \$\\times\$ 100) are shown for each algorithm (lower is better). HO/HE denotes homogeneous/heterogeneous warehouse sizes, E/B exact/buffered capacity.",
+)
+println(
+    "      \\item \$^a\$ Reduced sample size due to timeouts on larger instances. Cells pool all solved instances and can deviate from averages over Table~\\ref{tab:warehouse_full}.",
+)
+println("      \\item \$^b\$ Algorithm not evaluated for this configuration.")
+println("\\end{tablenotes}")
+println("\\end{threeparttable}")

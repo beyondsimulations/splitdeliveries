@@ -5,8 +5,14 @@ using CSV, DataFrames, Statistics
 # Comparison of the independence gate: CHI with the gate (production
 # configuration) against CHI with the gate disabled, on identical scenario
 # grids. Uniform storage requirements only.
-df_gated = CSV.read("results/overall_results.csv", DataFrame)
-df_ungated = CSV.read("results/overall_results_chiungated.csv", DataFrame)
+# Results folder, optional first argument
+folder = get(ARGS, 1, "results")
+ungated_file = "$folder/overall_results_chiungated.csv"
+isfile(ungated_file) || error(
+    "$ungated_file not found - aggregate_benchmarks.jl writes it from the result files tagged _gateoff",
+)
+df_gated = CSV.read("$folder/overall_results.csv", DataFrame)
+df_ungated = CSV.read(ungated_file, DataFrame)
 
 function chi_frame(df)
     out = df[(df.mode .== "CHI_1.0e-5") .& (df.weight_mode .== "uniform"), :]
@@ -61,7 +67,7 @@ println("\n\n")
 println(
     "\\caption{Average split ratio (in \\%) of CHI with and without the independence gate}",
 )
-println("\\label{tab:gate_comparison}")
+println("\\label{tab:gate_check}")
 println("\\begin{threeparttable}")
 println("\\begin{tabular}{l" * "rr"^length(sku_levels) * "}")
 println("\\toprule")

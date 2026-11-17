@@ -44,12 +44,24 @@ end
 
 is_chi(mode) = startswith(mode, "CHI")
 
+# Results folder, optional first argument
+folder = get(ARGS, 1, "results")
+
 # Every row of the main runs goes into overall_results.csv; their CHI rows are the
 # gated ones. A separate run writes CHI without the independence gate into the files
 # tagged _gateoff, which provide the ungated rows for the gate comparison.
-frame = load_data("results", weight_suffixes)
-CSV.write("results/overall_results.csv", frame)
+frame = load_data(folder, weight_suffixes)
+CSV.write("$folder/overall_results.csv", frame)
 
-frame_gateoff = load_data("results", ["_gateoff"])
+# Without files tagged _gateoff, an ungated file from an earlier study is removed so
+# that the gate comparison cannot read it.
+ungated_file = "$folder/overall_results_chiungated.csv"
+gateoff_files = ["$folder/$(e)_$(d)_gateoff.csv" for e in experiments for d in dependencies]
+if !any(isfile, gateoff_files) && isfile(ungated_file)
+    rm(ungated_file)
+    print("no files tagged _gateoff in $folder: removed $ungated_file\n")
+end
+
+frame_gateoff = load_data(folder, ["_gateoff"])
 chi_gateoff = frame_gateoff[is_chi.(frame_gateoff.mode), :]
-CSV.write("results/overall_results_chiungated.csv", chi_gateoff)
+CSV.write(ungated_file, chi_gateoff)
