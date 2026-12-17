@@ -75,13 +75,15 @@ function LW(L::Matrix{Float64}, X::Array{Bool,2})
     return out::Float64
 end
 
-# Relocate SKU i to warehouse g and update S = L * X, wh and load
+# Relocate SKU i to warehouse g and update S = L * X, wh, load and nsku
 function RELOCATE!(
     X::Matrix{Bool},
     S::Matrix{Float64},
     wh::Vector{Int64},
     load::Vector{Int64},
+    nsku::Vector{Int64},
     L::Matrix{Float64},
+    sku_weight::Vector{Int64},
     i::Int64,
     g::Int64,
 )
@@ -89,8 +91,10 @@ function RELOCATE!(
     S[:, g] .+= view(L, :, i)
     X[i, wh[i]] = false
     X[i, g] = true
-    load[wh[i]] -= 1
-    load[g] += 1
+    load[wh[i]] -= sku_weight[i]
+    load[g] += sku_weight[i]
+    nsku[wh[i]] -= 1
+    nsku[g] += 1
     wh[i] = g
     return nothing
 end

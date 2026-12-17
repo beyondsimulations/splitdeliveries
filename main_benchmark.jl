@@ -600,7 +600,7 @@ function BENCHMARK(
 
                 ## Start our reproduction of the  K-LINKS heuristic by
                 ## [S. Zhu, X. Hu, K. Huang and Y. Yuan (2021)](https://doi.org/10.1016/j.ejor.2020.08.024)
-                if start[1, :KL] == 1 && all(w->w==sku_weight[1], sku_weight)
+                if start[1, :KL] == 1
                     try
                         sleep(0.01)
                         GC.gc()
@@ -612,6 +612,7 @@ function BENCHMARK(
                             strategy,
                             abort,
                             klinkstatus,
+                            sku_weight,
                         )
                         parcels_benchmark = PARCELSSEND(
                             trans_test, W, effective_capacity, effective_combination
