@@ -1,6 +1,6 @@
 using Pkg
 Pkg.activate("splitdeliveries")
-using CSV, DataFrames, Statistics
+using CSV, DataFrames, Statistics, Printf
 
 # Read the CSV file from the results folder (optional first argument)
 folder = get(ARGS, 1, "results")
@@ -131,6 +131,11 @@ for sku in sku_levels
     end
 end
 
+# KL runs at this scale end at the 900 s time limit
+KL_TIME_LIMITED_SKUS = 10_000
+used_a = false
+used_b = false
+
 # Display the table
 println("\n\n")
 println("\\begin{threeparttable}")
@@ -144,28 +149,38 @@ println(" \\\\")
 println("\\midrule")
 
 # Print data rows
-for sku in sku_levels
+for (s_idx, sku) in enumerate(sku_levels)
     sku_results = results[results.skus .== sku, :]
     if nrow(sku_results) > 0
         unique_ratios_for_sku = sort(unique(sku_results.ratio))
 
-        for ratio in unique_ratios_for_sku
+        for (r_idx, ratio) in enumerate(unique_ratios_for_sku)
             # Test split ratio row
             ratio_results = sku_results[sku_results.ratio .== ratio, :]
 
-            print("$sku & $(round(Int, ratio))")
+            sku_formatted = replace(string(sku), r"(?<=\d)(?=(\d{3})+(?!\d))" => ",")
+            print("$sku_formatted & $(round(Int, ratio))")
             for heur in heuristics
                 heur_data = ratio_results[ratio_results.heuristic .== heur, :]
                 if nrow(heur_data) > 0
                     test_ratio = heur_data[1, :test_split_ratio]
-                    marker = heur_data[1, :reduced_sample] ? "\$^a\$" : ""
+                    marks = String[]
+                    if heur_data[1, :reduced_sample]
+                        push!(marks, "a")
+                        global used_a = true
+                    end
+                    if heur == "KL" && sku == KL_TIME_LIMITED_SKUS
+                        push!(marks, "b")
+                        global used_b = true
+                    end
+                    marker = isempty(marks) ? "" : "\$^{$(join(marks, ","))}\$"
                     if test_ratio isa Number
-                        print(" & \$$test_ratio\$$marker")
+                        print(" & \$$(@sprintf("%.2f", test_ratio))\$$marker")
                     else
                         print(" & $test_ratio$marker")
                     end
                 else
-                    print(" & -")
+                    print(" & --")
                 end
             end
             println(" \\\\")
@@ -177,7 +192,7 @@ for sku in sku_levels
                 if nrow(heur_data) > 0
                     train_ratio = heur_data[1, :train_split_ratio]
                     if train_ratio isa Number
-                        print(" & {\\footnotesize \$$train_ratio\$}")
+                        print(" & {\\footnotesize \$$(@sprintf("%.2f", train_ratio))\$}")
                     else
                         print(" & {\\footnotesize $train_ratio}")
                     end
@@ -186,7 +201,8 @@ for sku in sku_levels
                 end
             end
             println(" \\\\")
-            println("\\midrule")
+            (s_idx < length(sku_levels) || r_idx < length(unique_ratios_for_sku)) &&
+                println("\\midrule")
         end
     end
 end
@@ -196,10 +212,13 @@ println("\\end{tabular}")
 println("\\begin{tablenotes}")
 println("      \\smaller")
 println(
-    "      \\item \\textit{Notes.} Split ratios as percentages are shown for each algorithm (lower is better). Test performance is shown in the first row and training performance in the smaller-font second row. A dash marks methods that are not applicable at the respective scale.",
+    "      \\item \\textit{Notes.} Split ratios as percentages are shown for each algorithm (lower is better). Test performance is shown in the first row and training performance in the smaller-font second row. A dash marks methods not run at the respective scale by design: QMK runs up to 1,000 SKUs and KL up to 10,000 SKUs.",
 )
-println(
-    "      \\item \$^a\$ Mean over successfully solved instances only (reduced sample size, cf.\\ the success definition in Section~5.1).",
+used_a && println(
+    "      \\item \$^a\$ Mean over successfully solved instances only (success as defined in Table~\\ref{tab:duration}).",
+)
+used_b && println(
+    "      \\item \$^b\$ The runs of KL at 10,000 SKUs end at the time limit of 900 seconds, so its values there are those of a time-limited run.",
 )
 println("\\end{tablenotes}")
 println("\\end{threeparttable}")

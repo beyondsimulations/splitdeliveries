@@ -1,6 +1,6 @@
 using Pkg
 Pkg.activate("splitdeliveries")
-using CSV, DataFrames, Statistics
+using CSV, DataFrames, Statistics, Printf
 
 # Comparison of the independence gate: CHI with the gate (production
 # configuration) against CHI with the gate disabled, on identical scenario
@@ -77,9 +77,10 @@ for sku in sku_levels
     print(" & \\multicolumn{2}{c}{$sku_formatted}")
 end
 println(" \\\\")
+println(join(["\\cmidrule(lr){$(2i)-$(2i + 1)}" for i in eachindex(sku_levels)], " "))
 print(" ")
 for sku in sku_levels
-    print(" & gated & ungated")
+    print(" & Gated & Ungated")
 end
 println(" \\\\")
 println("\\midrule")
@@ -89,8 +90,8 @@ for (i, dep) in enumerate(dependency_levels)
     for sku in sku_levels
         g = mean_ratio(gated, dep, sku, :split_ratio)
         u = mean_ratio(ungated, dep, sku, :split_ratio)
-        print(" & ", g === nothing ? "-" : "$g")
-        print(" & ", u === nothing ? "-" : "$u")
+        print(" & ", g === nothing ? "--" : @sprintf("%.2f", g))
+        print(" & ", u === nothing ? "--" : @sprintf("%.2f", u))
     end
     println(" \\\\")
     if i == 2 || i == 4
@@ -103,7 +104,7 @@ println("\\end{tabular}")
 println("\\begin{tablenotes}")
 println("      \\smaller")
 println(
-    "      \\item \\textit{Notes.} Test split ratios as percentages (lower is better), averaged over all uniform-weight scenarios per dataset structure and SKU count. Column pairs compare CHI with the independence gate (production configuration) against CHI with the gate disabled.",
+    "      \\item \\textit{Notes.} Test split ratios as percentages (lower is better), averaged per dataset structure and SKU count over the uniform-weight scenarios evaluated in both configurations. Column pairs compare CHI with the independence gate (production configuration) against CHI with the gate disabled.",
 )
 println("\\end{tablenotes}")
 println("\\end{threeparttable}")

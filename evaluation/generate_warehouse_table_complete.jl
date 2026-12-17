@@ -132,6 +132,9 @@ println("\\midrule")
 
 # All four combinations for each warehouse level
 config_combinations = [(0.0, 0.0), (0.0, 0.2), (0.2, 0.0), (0.2, 0.2)]
+used_a = false
+used_b = false
+used_c = false
 
 for (w_idx, wareh) in enumerate(warehouse_levels)
     for (c_idx, (diff, buffer)) in enumerate(config_combinations)
@@ -152,6 +155,7 @@ for (w_idx, wareh) in enumerate(warehouse_levels)
         buffer_str = buffer == 0.0 ? "E" : "B"
         print(" & $diff_str & $buffer_str")
 
+        max_sample = nrow(config_results) > 0 ? maximum(config_results.sample_size) : 0
         for heur in heuristics
             heur_data = config_results[config_results.heuristic .== heur, :]
             if nrow(heur_data) > 0
@@ -159,16 +163,21 @@ for (w_idx, wareh) in enumerate(warehouse_levels)
                 success_rate = heur_data[1, :success_rate]
 
                 if ratio !== nothing
-                    if success_rate < 100.0
+                    # Mark failed runs and samples below 90% of the largest in the row
+                    if success_rate < 100.0 ||
+                       (heur_data[1, :sample_size] < max_sample * 0.9 && heur != "RND")
                         print(" & $ratio\$^a\$")
+                        global used_a = true
                     else
                         print(" & $ratio")
                     end
                 else
                     print(" & --\$^b\$")
+                    global used_b = true
                 end
             else
                 print(" & --\$^c\$")
+                global used_c = true
             end
         end
         println(" \\\\")
@@ -187,9 +196,11 @@ println("      \\smaller")
 println(
     "      \\item \\textit{Notes.} Split ratios are percentages (lower is better). Dist denotes homogeneous (HO) or heterogeneous (HE) warehouse sizes, Cap exact (E) or buffered (B) capacity.",
 )
-println("      \\item \$^a\$ Reduced sample size due to timeouts on larger instances.")
-println("      \\item \$^b\$ No solutions found within the time limit.")
-println("      \\item \$^c\$ Algorithm not evaluated for this configuration.")
+used_a && println(
+    "      \\item \$^a\$ Smaller sample: QMK runs up to 1,000 SKUs and KL up to 10,000 SKUs, where its runs end at the time limit of 900 seconds; means cover successful runs only.",
+)
+used_b && println("      \\item \$^b\$ No solutions found within the time limit.")
+used_c && println("      \\item \$^c\$ Algorithm not evaluated for this configuration.")
 println("\\end{tablenotes}")
 println("\\end{threeparttable}")
 
@@ -233,6 +244,7 @@ end
 # Summary table: Panel A pools each size distribution and capacity regime over all
 # warehouse counts, Panel B the smallest and the largest warehouse count over all
 # configurations. Each cell pools all solved instances.
+used_summary_b = false
 function print_summary_row(label, mask)
     cells = Dict{String,Tuple{Float64,Int}}()
     for heur in heuristics
@@ -255,6 +267,7 @@ function print_summary_row(label, mask)
             end
         else
             print(" & \$^b\$")
+            global used_summary_b = true
         end
     end
     println(" \\\\")
@@ -299,8 +312,8 @@ println(
     "      \\item \\textit{Notes.} Split ratios as percentages (split parcels/test orders \$\\times\$ 100) are shown for each algorithm (lower is better). HO/HE denotes homogeneous/heterogeneous warehouse sizes, E/B exact/buffered capacity.",
 )
 println(
-    "      \\item \$^a\$ Reduced sample size due to timeouts on larger instances. Cells pool all solved instances and can deviate from averages over Table~\\ref{tab:warehouse_full}.",
+    "      \\item \$^a\$ Smaller sample: QMK runs up to 1,000 SKUs and KL up to 10,000 SKUs, where its runs end at the time limit of 900 seconds; means cover successful runs only. Cells pool all solved instances and can deviate from averages over Table~\\ref{tab:warehouse_full}.",
 )
-println("      \\item \$^b\$ Algorithm not evaluated for this configuration.")
+used_summary_b && println("      \\item \$^b\$ Algorithm not evaluated for this configuration.")
 println("\\end{tablenotes}")
 println("\\end{threeparttable}")

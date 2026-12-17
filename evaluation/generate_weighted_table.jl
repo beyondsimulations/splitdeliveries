@@ -1,6 +1,6 @@
 using Pkg
 Pkg.activate("splitdeliveries")
-using CSV, DataFrames, Statistics
+using CSV, DataFrames, Statistics, Printf
 
 # Read the CSV file from the results folder (optional first argument)
 folder = get(ARGS, 1, "results")
@@ -118,6 +118,7 @@ for heur in heuristics
 end
 println("\\\\")
 
+used_a = false
 for wm in weight_modes
     println("\\midrule")
     println("\\multicolumn{$(length(heuristics) + 1)}{l}{\\textit{$(weight_labels[wm])}} \\\\")
@@ -133,16 +134,17 @@ for wm in weight_modes
         for heur in heuristics
             heur_data = dep_results[dep_results.heuristic .== heur, :]
             if nrow(heur_data) > 0
-                ratio = heur_data[1, :split_ratio]
+                ratio = @sprintf("%.2f", heur_data[1, :split_ratio])
                 # Mark columns evaluated on fewer instances (QMK scales only
                 # to 1,000 SKUs)
                 if heur_data[1, :sample_size] < max_sample * 0.9 && heur != "RND"
                     print(" & $ratio\$^a\$")
+                    global used_a = true
                 else
                     print(" & $ratio")
                 end
             else
-                print(" & -")
+                print(" & --")
             end
         end
         println(" \\\\")
@@ -154,11 +156,11 @@ println("\\end{tabular}")
 println("\\begin{tablenotes}")
 println("      \\smaller")
 println(
-    "      \\item \\textit{Notes.} The split ratio is calculated using the number of split parcels and the number of orders of the evaluated half of the dataset. Both modes run on buffered configurations, which KL cannot exploit; it is therefore not part of this comparison.",
+    "      \\item \\textit{Notes.} The split ratio is calculated using the number of split parcels and the number of orders of the evaluated half of the dataset. Both modes run on buffered configurations. KL, IIH and OPT are evaluated only under uniform storage requirements and are therefore not part of this comparison.",
 )
-println(
-    "      \\item \$^a\$ Smaller sample size, as some larger instances could not be solved."
+used_a && println(
+    "      \\item \$^a\$ Smaller sample: QMK runs up to 1,000 SKUs; means cover successful runs only.",
 )
-println("      \\item \$^b\$ Further details are described in Table \\ref{tab:datasets}.")
+println("      \\item \$^b\$ The dataset structures are parameterized in Table~\\ref{tab:generator_configs}\\ec.")
 println("\\end{tablenotes}")
 println("\\end{threeparttable}")

@@ -77,6 +77,8 @@ else
     println("largest Holm-adjusted p-value not below 0.05: the note omits the Holm sentence")
 end
 
+thousands(x) = replace(string(x), r"(?<=\d)(?=(\d{3})+(?!\d))" => ",")
+
 # Display the table
 println("\n\n")
 println(
@@ -94,7 +96,7 @@ for wm in weight_modes
     println("\\midrule")
     for row in eachrow(results[results.weight_mode .== wm, :])
         println(
-            "$(row.heuristic) & $(row.n) & $(row.wins) & $(row.losses) & ",
+            "$(row.heuristic) & $(thousands(row.n)) & $(thousands(row.wins)) & $(thousands(row.losses)) & ",
             @sprintf("%.2f & %.2f & %.2f", row.mean, row.median, row.sd),
             " & $(format_p(row.p)) \\\\",
         )

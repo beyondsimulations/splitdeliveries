@@ -76,8 +76,8 @@ for sku in sku_levels
             if length(successful_runs) > 0
                 avg_duration = round(mean(successful_runs); digits = 1)
             else
-                avg_duration = "^a"
-                success_rate = ""  # Empty for ^a cases
+                avg_duration = "^b"
+                success_rate = ""  # Empty for ^b cases
             end
 
             # Format success rate
@@ -91,7 +91,7 @@ for sku in sku_levels
                 success_rate_str = success_rate
             end
         else
-            avg_duration = "^a"
+            avg_duration = "--"
             success_rate_str = ""
         end
 
@@ -107,6 +107,11 @@ for sku in sku_levels
     end
 end
 
+# KL runs at this scale end at the 900 s time limit
+KL_TIME_LIMITED_SKUS = 10_000
+used_b = false
+used_kl = false
+
 # Display the table
 println("\n\n")
 println("\\begin{threeparttable}")
@@ -120,33 +125,41 @@ println(" \\\\")
 println("\\midrule")
 
 # Print data rows
-for sku in sku_levels
+for (s_idx, sku) in enumerate(sku_levels)
     sku_results = results[results.skus .== sku, :]
     if nrow(sku_results) > 0
         # Computation times row
-        print("$sku")
+        print(replace(string(sku), r"(?<=\d)(?=(\d{3})+(?!\d))" => ","))
         for heur in heuristics
             heur_data = sku_results[sku_results.heuristic .== heur, :]
             if nrow(heur_data) > 0
                 duration = heur_data[1, :avg_duration]
 
-                if duration == "^a"
-                    print(" & \$^a\$")
+                marker = ""
+                if heur == "KL" && sku == KL_TIME_LIMITED_SKUS && duration isa Number
+                    marker = "^a"
+                    global used_kl = true
+                end
+                if duration == "^b"
+                    print(" & \$^b\$")
+                    global used_b = true
                 elseif duration isa Number
                     # Format the duration
-                    if duration >= 1000
+                    if duration == 0.0
+                        print(" & \$<0.1$marker\$")
+                    elseif duration >= 1000
                         formatted = replace(
-                            string(duration), r"(?<=\d)(?=(\d{3})+(?!\d))" => ","
+                            string(duration), r"(?<=\d)(?=(\d{3})+(?!\d))" => "{,}"
                         )
-                        print(" & \$$formatted\$")
+                        print(" & \$$formatted$marker\$")
                     else
-                        print(" & \$$duration\$")
+                        print(" & \$$duration$marker\$")
                     end
                 else
                     print(" & $duration")
                 end
             else
-                print(" & \$^a\$")
+                print(" & --")
             end
         end
         println(" \\\\")
@@ -167,7 +180,7 @@ for sku in sku_levels
             end
         end
         println(" \\\\")
-        println("\\midrule")
+        s_idx < length(sku_levels) && println("\\midrule")
     end
 end
 
@@ -176,10 +189,13 @@ println("\\end{tabular}")
 println("\\begin{tablenotes}")
 println("      \\smaller")
 println(
-    "      \\item \\textit{Notes.} The computation time is displayed in seconds in the first row, with the success rate shown in the second row. We used an octa-core AMD 5800X3D CPU with 64 GB RAM.",
+    "      \\item \\textit{Notes.} The computation time is displayed in seconds in the first row, with the success rate shown in the second row. Times below 0.1 seconds are shown as \$<0.1\$. A dash marks methods not run at the respective scale by design: QMK, IIH and OPT run up to 1,000 SKUs and KL up to 10,000 SKUs. We used a server with an AMD Ryzen Threadripper 3990X CPU (64 cores, 128 threads) and 251 GB RAM under Ubuntu 24.04, with the benchmark runs executed as parallel processes.",
 )
-println(
-    "      \\item \$^a\$ Excluded from further benchmarking, as no feasible solution could be computed within the time limit of 900 seconds.",
+used_kl && println(
+    "      \\item \$^a\$ The runs of KL at 10,000 SKUs end at the time limit of 900 seconds.",
+)
+used_b && println(
+    "      \\item \$^b\$ No run finished within the time limit of 900 seconds.",
 )
 println("\\end{tablenotes}")
 println("\\end{threeparttable}")

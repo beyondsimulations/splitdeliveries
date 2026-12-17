@@ -1,6 +1,6 @@
 using Pkg
 Pkg.activate("splitdeliveries")
-using CSV, DataFrames, Statistics
+using CSV, DataFrames, Statistics, Printf
 
 # Read the CSV file from the results folder (optional first argument)
 folder = get(ARGS, 1, "results")
@@ -133,6 +133,7 @@ println("\\\\")
 println("\\midrule")
 
 # Print data rows
+used_a = false
 for (i, dep) in enumerate(dependency_levels)
     dep_results = results[results.dependency .== dep, :]
 
@@ -144,7 +145,7 @@ for (i, dep) in enumerate(dependency_levels)
     for heur in heuristics
         heur_data = dep_results[dep_results.heuristic .== heur, :]
         if nrow(heur_data) > 0
-            ratio = heur_data[1, :split_ratio]
+            ratio = @sprintf("%.2f", heur_data[1, :split_ratio])
             sample_size = heur_data[1, :sample_size]
 
             # Check if this algorithm has reduced sample size compared to others
@@ -154,11 +155,12 @@ for (i, dep) in enumerate(dependency_levels)
 
             if has_reduced_sample && heur != "RND"
                 print(" & $ratio\$^a\$")
+                global used_a = true
             else
                 print(" & $ratio")
             end
         else
-            print(" & -")
+            print(" & --")
         end
     end
     println(" \\\\")
@@ -176,9 +178,9 @@ println("      \\smaller")
 println(
     "      \\item \\textit{Notes.} The split ratio is calculated using the number of split parcels and the number of orders of the evaluated half of the dataset.",
 )
-println(
-    "      \\item \$^a\$ Smaller sample size, as some larger instances could not be solved."
+used_a && println(
+    "      \\item \$^a\$ Smaller sample: QMK runs up to 1,000 SKUs and KL up to 10,000 SKUs, where its runs end at the time limit of 900 seconds; means cover successful runs only.",
 )
-println("      \\item \$^b\$ Further details are described in Table \\ref{tab:datasets}.")
+println("      \\item \$^b\$ The dataset structures are parameterized in Table~\\ref{tab:generator_configs}\\ec.")
 println("\\end{tablenotes}")
 println("\\end{threeparttable}")
