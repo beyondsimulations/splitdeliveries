@@ -34,6 +34,7 @@ end
 # Define mapping from mode names to table headers
 mode_mapping = Dict(
     "QMKJ" => "QMK",
+    "KL" => "KL",
     "CHI_1.0e-5" => "CHI",
     "GO" => "GO",
     "GP" => "GP",
@@ -51,7 +52,7 @@ filtered_df.heuristic = [mode_mapping[mode] for mode in filtered_df.mode]
 filtered_df.split_ratio = filtered_df.parcel_test ./ (filtered_df.orders .* (1 .- filtered_df.train_test))
 
 # Define heuristics in order for table
-heuristics = ["QMK", "CHI", "GO", "GP", "GS", "BS", "EMCI", "RND"]
+heuristics = ["QMK", "KL", "CHI", "GO", "GP", "GS", "BS", "EMCI", "RND"]
 
 # Get unique dependency structures in desired order (ID, MD, HD)
 all_deps = unique(filtered_df.dependency)
@@ -135,8 +136,8 @@ for wm in weight_modes
             heur_data = dep_results[dep_results.heuristic .== heur, :]
             if nrow(heur_data) > 0
                 ratio = @sprintf("%.2f", heur_data[1, :split_ratio])
-                # Mark columns evaluated on fewer instances (QMK scales only
-                # to 1,000 SKUs)
+                # Mark columns evaluated on fewer instances (QMK runs up to
+                # 1,000 SKUs, KL up to 10,000)
                 if heur_data[1, :sample_size] < max_sample * 0.9 && heur != "RND"
                     print(" & $ratio\$^a\$")
                     global used_a = true
@@ -156,10 +157,10 @@ println("\\end{tabular}")
 println("\\begin{tablenotes}")
 println("      \\smaller")
 println(
-    "      \\item \\textit{Notes.} The split ratio is calculated using the number of split parcels and the number of orders of the evaluated half of the dataset. Both modes run on buffered configurations. KL, IIH and OPT are evaluated only under uniform storage requirements and are therefore not part of this comparison.",
+    "      \\item \\textit{Notes.} The split ratio is calculated using the number of split parcels and the number of orders of the evaluated half of the dataset. Both modes run on buffered configurations. IIH and OPT are evaluated only under uniform storage requirements and are therefore not part of this comparison.",
 )
 used_a && println(
-    "      \\item \$^a\$ Smaller sample: QMK runs up to 1,000 SKUs; means cover successful runs only.",
+    "      \\item \$^a\$ Smaller sample: QMK runs up to 1,000 SKUs and KL up to 10,000 SKUs, where its runs end at the time limit of 900 seconds; means cover successful runs only.",
 )
 println("      \\item \$^b\$ The dataset structures are parameterized in Table~\\ref{tab:generator_configs}\\ec.")
 println("\\end{tablenotes}")
