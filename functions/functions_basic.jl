@@ -209,7 +209,9 @@ end
 
 # Functions for the random allocation of SKUs to warehouses
 ## RANDOMALLOCONCE: allocate SKUs randomly in case each SKU can only be assigned once
-function RANDOMALLOCONCE(capacity::Vector{<:Real}, sku_weight::Vector{<:Real})
+function RANDOMALLOCONCE(
+    capacity::Vector{<:Real}, sku_weight::Vector{<:Real}, rng::AbstractRNG = Random.default_rng()
+)
     cap_left = copy(capacity)
     X = zeros(Bool, length(sku_weight), length(capacity))
 
@@ -220,7 +222,7 @@ function RANDOMALLOCONCE(capacity::Vector{<:Real}, sku_weight::Vector{<:Real})
         isempty(valid) && error(
             "No warehouse with enough capacity for SKU $j (weight $(sku_weight[j]), max=$(maximum(cap_left)))",
         )
-        k = rand(valid)
+        k = rand(rng, valid)
         X[j, k] = true
         cap_left[k] -= sku_weight[j]
     end
@@ -230,16 +232,19 @@ end
 
 ## RANDOMALLOCMULTI: allocate SKUs randomly in case each SKU can be allocated multiple times
 function RANDOMALLOCMULTI(
-    trans::SparseMatrixCSC{Bool,Int64}, capacity::Vector{<:Real}, sku_weight::Vector{<:Real}
+    trans::SparseMatrixCSC{Bool,Int64},
+    capacity::Vector{<:Real},
+    sku_weight::Vector{<:Real},
+    rng::AbstractRNG = Random.default_rng(),
 )
-    X = RANDOMALLOCONCE(capacity, sku_weight::Vector{<:Real})
+    X = RANDOMALLOCONCE(capacity, sku_weight::Vector{<:Real}, rng)
     cap_used = vec(sum(X .* sku_weight; dims = 1))
     for d in axes(capacity, 1)
         available = findall(
             i -> !X[i, d] && sku_weight[i] <= capacity[d] - cap_used[d], 1:size(trans, 2)
         )
         while cap_used[d] < capacity[d] && !isempty(available)
-            idx = rand(1:length(available))
+            idx = rand(rng, 1:length(available))
             i = available[idx]
             if sku_weight[i] <= capacity[d] - cap_used[d]
                 X[i, d] = true
@@ -256,17 +261,21 @@ function RANDOMALLOCMULTI(
 end
 
 ## RANDOMBENCH: benchmark function to evaluate multiple random allocations
+## Allocation r draws from its own generator seeded with (seed, r), so the result
+## does not depend on the thread count or on random draws made before the call
 function RANDOMBENCH(
     trans::SparseMatrixCSC{Bool,Int64},
     capacity::Array{Int64,1},
     iterations::Int64,
     sku_weight::Vector{<:Real},
     combination::Array{Array{Array{Int64,1},1},1},
+    seed::Integer,
 )
     randomcollection = zeros(Int64, iterations)
     flexcollection = zeros(Float64, iterations)
     Threads.@threads for r in 1:iterations
-        W = RANDOMALLOCMULTI(trans, capacity, sku_weight)
+        rng = Random.Xoshiro(UInt128(seed) << 64 | UInt128(r))
+        W = RANDOMALLOCMULTI(trans, capacity, sku_weight, rng)
         randomcollection[r] = PARCELSSEND(trans, W, capacity, combination)
         flexcollection[r] = FLEXIBILITY(trans, W)
     end

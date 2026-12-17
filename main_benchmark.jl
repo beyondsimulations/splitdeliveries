@@ -145,6 +145,10 @@ function BENCHMARK(
                     trans = spzeros(Bool, 0, 0)
                 end
 
+                scenario_seed =
+                    skus_benchmark[a] + 31 * order_set + 1_009 * a +
+                    65_537 * sum(Int, codeunits(dependency)) + 7 * benchnr
+
                 ## Generate artificial random transactions without dependencies if there is no transactional dataset
                 if size(trans, 2) == skus_benchmark[a] && size(trans, 1) == orders
                     print("\n Reused transactions from previous run.")
@@ -154,10 +158,7 @@ function BENCHMARK(
                     # dependency, order density, constellation, repetition)
                     # regenerates the identical transactions on any machine,
                     # backing the reproducibility claim in the paper
-                    Random.seed!(
-                        skus_benchmark[a] + 31 * order_set + 1_009 * a +
-                        65_537 * sum(Int, codeunits(dependency)) + 7 * benchnr,
-                    )
+                    Random.seed!(scenario_seed)
                     max_gs, mean_gs = GROUPSIZES(
                         skus_benchmark[a],
                         group_size_scaling,
@@ -1517,6 +1518,7 @@ function BENCHMARK(
                             iterations,
                             sku_weight,
                             effective_combination,
+                            scenario_seed,
                         )
                         parcels_train, _ = RANDOMBENCH(
                             trans_train,
@@ -1524,6 +1526,7 @@ function BENCHMARK(
                             iterations,
                             sku_weight,
                             effective_combination,
+                            scenario_seed,
                         )
                         print(
                             "\n    RND: parcels test data: ",
